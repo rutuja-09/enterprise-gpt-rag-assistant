@@ -25,7 +25,7 @@ def get_all(service: DocumentService = Depends()):
     return {"success": True, "message": "Dcouments fetched successfully", "data": resp}
 
 
-@router.get('/vector-db', status_code=200)
+@router.get('/vector-db', status_code=200, dependencies=[Depends(admin_only)])
 def vector_db(service: DocumentService = Depends()):
     return service.get_chromaDB()
 
@@ -41,8 +41,9 @@ def get_one( id:int, service: DocumentService = Depends()):
 async def update(id:int, 
            payload: UpdateDocument = Depends(UpdateDocument.as_form),
            file: UploadFile | None = File(None), 
-           service:DocumentService = Depends()):
-    document =  await service.update_document(id, payload, file)
+           service:DocumentService = Depends(),
+           curr_user: dict = Depends(knowledge_owner_only)):
+    document =  await service.update_document(id, payload, file, curr_user)
 
     return {"success": True, "message": "Document Updated successfully", "data": document}
 
@@ -55,9 +56,9 @@ def delete(id:int, service: DocumentService = Depends()):
 
 
 @router.post('/indexing/{id}', status_code=202, response_model=ApiResponse)
-async def document_indexing(id: int, service: DocumentService = Depends()):
+async def document_indexing(id: int, service: DocumentService = Depends(), curr_user: dict = Depends(knowledge_owner_only)):
 
-    mssg = await service.indexing(id)
+    mssg = await service.indexing(id, curr_user)
 
     return {
         "success": True,

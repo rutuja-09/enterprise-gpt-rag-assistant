@@ -53,7 +53,7 @@ class AuthService:
 
         user = (
             self.db.query(User)
-            .filter(User.email == form_data.username)
+            .filter(User.email == form_data.username, User.is_deleted == False)
             .first()
         )
 

@@ -30,6 +30,37 @@ class DocumentService:
         )
 
     # ============================================================
+    # HELPERS
+    # ============================================================
+
+    def _check_department(self, document: Document, curr_user: dict):
+        """Allow admins, and knowledge owners within their own department."""
+
+        if curr_user["role"] != Role.ADMIN and document.department != curr_user["department"]:
+            raise HTTPException(
+                status_code=403,
+                detail="You are not authorized to change another department's document",
+            )
+
+    def _vector_store(self):
+
+        return Chroma(
+            persist_directory="./genAI/vector_db",
+            embedding_function=self.embeddings,
+            collection_name="documents",
+        )
+
+    def _remove_from_index(self, document_id: int):
+        """Remove a document's chunks, so the assistant can no longer use them."""
+
+        vector_store = self._vector_store()
+
+        ids = vector_store.get(where={"document_id": document_id})["ids"]
+
+        if ids:
+            vector_store.delete(ids=ids)
+
+    # ============================================================
     # UPLOAD DOCUMENT
     # ============================================================
 
@@ -151,6 +182,7 @@ class DocumentService:
         id: int,
         data: UpdateDocument,
         file: UploadFile,
+        curr_user: dict,
     ):
 
         document = (
@@ -164,6 +196,14 @@ class DocumentService:
             raise HTTPException(
                 status_code=404,
                 detail="Document not found",
+            )
+
+        self._check_department(document, curr_user)
+
+        if document.status == DocumentStatus.PROCESSING:
+            raise HTTPException(
+                status_code=409,
+                detail="Document is already processing.",
             )
 
         try:
@@ -200,6 +240,14 @@ class DocumentService:
 
             raise
 
+        # The index keeps its own copy of the text and access rules,
+        # so rebuild it whenever the document changes.
+        self._remove_from_index(document.id)
+
+        await self.indexing(document.id, curr_user)
+
+        self.db.refresh(document)
+
         return document
 
     # ============================================================
@@ -221,6 +269,8 @@ class DocumentService:
                 detail="Document not found.",
             )
 
+        self._remove_from_index(document.id)
+
         self.db.delete(document)
 
         self.db.commit()
@@ -231,7 +281,7 @@ class DocumentService:
     # MANUAL INDEXING
     # ============================================================
 
-    async def indexing(self, id: int):
+    async def indexing(self, id: int, curr_user: dict):
 
         document = (
             self.db
@@ -245,6 +295,8 @@ class DocumentService:
                 status_code=404,
                 detail="Document not found",
             )
+
+        self._check_department(document, curr_user)
 
         if document.status == DocumentStatus.PROCESSING:
 
@@ -312,12 +364,6 @@ class DocumentService:
     def get_chromaDB(self):
         # sourcery skip: inline-immediately-returned-variable
 
-        vector_store = Chroma(
-            persist_directory="./genAI/vector_db",
-            embedding_function=self.embeddings,
-            collection_name="documents",
-        )
-
-        data = vector_store.get()
+        data = self._vector_store().get()
 
         return data

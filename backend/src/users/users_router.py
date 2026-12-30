@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends 
+from fastapi import APIRouter, Depends, HTTPException
 from .user_schema import ApiResponse, ApiGetResponse, UserUpdate, UpdateResponse
 from .user_service import UserService
 from utils.rbac_util import employee_only, admin_only
@@ -9,6 +9,9 @@ router = APIRouter(prefix='/user', tags=['User'])
 @router.get('/{id}', status_code=200, response_model=ApiResponse)
 def getUser(id: int, service: UserService = Depends(), curr_user= Depends(employee_only)):
  
+    if curr_user["role"] != "ADMIN" and curr_user["id"] != id:
+        raise HTTPException(status_code=403, detail="Permission denied")
+
     user = service.get_user(id)
 
     return {

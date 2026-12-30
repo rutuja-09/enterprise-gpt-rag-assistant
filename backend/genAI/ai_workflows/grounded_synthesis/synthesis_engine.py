@@ -18,6 +18,9 @@ from utils.permission_util import permission_context_builder, can_access_documen
 
 
 
+NO_ANSWER_TEXT = "I couldn't find this information in the indexed documents."
+
+
 class EnterpriseGroundedEngine:
     def __init__(self, vector_db_path: str = None, google_api_key: str = None):
         if vector_db_path is None:
@@ -174,7 +177,7 @@ class EnterpriseGroundedEngine:
 
             # 5. No authorized documents
             if not authorized_results:
-                staus = AuditStatus.NO_ANSWER
+                status = AuditStatus.NO_ANSWER
                 return {
                     "answer": "I couldn't find any documents that you " "are authorized to access." ,
                     "confidence_score": 0.0,
@@ -208,7 +211,7 @@ class EnterpriseGroundedEngine:
                             1. Answer ONLY using the provided context.
                             2. Do not use outside knowledge.
                             3. If the answer is not present in the context, reply:
-                               "I couldn't find this information in the indexed documents."
+                               "{NO_ANSWER_TEXT}"
                             4. Cite the source documents whenever possible.
 
                             Context:
@@ -232,7 +235,7 @@ class EnterpriseGroundedEngine:
 
             answer = response.answer
 
-            if "I couldn't find this information in the indexed documents." in answer.lower():
+            if NO_ANSWER_TEXT.lower() in answer.lower():
                 status = AuditStatus.NO_ANSWER
 
             return response.model_dump()

@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from .auth_schema import UserCreate, TokenResponse, signupResponse, signinResponse
 from .auth_service import AuthService
+from utils.rbac_util import admin_only
 
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -22,7 +23,12 @@ def createEmployee(
     }
 
 
-@router.post("/signup/admin", status_code=201, response_model=signupResponse)
+@router.post(
+    "/signup/admin",
+    status_code=201,
+    response_model=signupResponse,
+    dependencies=[Depends(admin_only)]
+)
 def createAdmin(
     payload: UserCreate,
     service: AuthService = Depends()
@@ -39,7 +45,8 @@ def createAdmin(
 @router.post(
     "/signup/knowledgeOwner",
     status_code=201,
-    response_model=signupResponse
+    response_model=signupResponse,
+    dependencies=[Depends(admin_only)]
 )
 def createKnowledgeOwner(
     payload: UserCreate,
