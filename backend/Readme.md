@@ -478,14 +478,13 @@ Admin + RESTRICTED + any scope
 | Method | Endpoint | ADMIN | KNOWLEDGE_OWNER | EMPLOYEE | Auth |
 |:---:|:---|:---:|:---:|:---:|:---:|
 | **POST** | `/api/auth/signup` | Public | Public | Public | No |
-| **POST** | `/api/auth/signup/admin` | Public* | Public* | Public* | No |
-| **POST** | `/api/auth/signup/knowledgeOwner` | Public* | Public* | Public* | No |
+| **POST** | `/api/auth/signup/admin` | ✅ | ❌ | ❌ | Yes |
+| **POST** | `/api/auth/signup/knowledgeOwner` | ✅ | ❌ | ❌ | Yes |
 | **POST** | `/api/auth/signin` | Public | Public | Public | No |
 
-`*` The source code currently does **not** attach an authentication/RBAC
-dependency to the admin and knowledge-owner signup endpoints. Therefore
-they are technically public unless another network/API gateway rule
-protects them.
+Only an existing admin can create admin and knowledge-owner accounts. To
+create the first admin, sign up normally and change that account's role to
+`ADMIN` in the database.
 
 ------------------------------------------------------------------------
 
@@ -493,7 +492,7 @@ protects them.
 
 | Method | Endpoint | ADMIN | KNOWLEDGE_OWNER | EMPLOYEE |
 |:---:|:---|:---:|:---:|:---:|
-| **GET** | `/api/user/{id}` | ✅ | ✅ | ✅ |
+| **GET** | `/api/user/{id}` | ✅ | Own | Own |
 | **GET** | `/api/user/` | ✅ | ❌ | ❌ |
 | **PATCH** | `/api/user/{user_id}` | ✅ | ❌ | ❌ |
 | **DELETE** | `/api/user/{user_id}` | ✅ | ❌ | ❌ |
@@ -515,10 +514,10 @@ Therefore employees cannot access the document-management APIs.
 | **POST** | `/api/document/` | ✅ | ✅ | ❌ |
 | **GET** | `/api/document/` | ✅ | ✅ | ❌ |
 | **GET** | `/api/document/{id}` | ✅ | ✅ | ❌ |
-| **PATCH** | `/api/document/{id}` | ✅ | ✅ | ❌ |
+| **PATCH** | `/api/document/{id}` | ✅ | Own department | ❌ |
 | **DELETE** | `/api/document/{id}` | ✅ | ❌ | ❌ |
-| **GET** | `/api/document/vector-db` | ✅ | ✅ | ❌ |
-| **POST** | `/api/document/indexing/{id}` | ✅ | ✅ | ❌ |
+| **GET** | `/api/document/vector-db` | ✅ | ❌ | ❌ |
+| **POST** | `/api/document/indexing/{id}` | ✅ | Own department | ❌ |
 | **GET** | `/api/document/ingestion-status/{document_id}` | ✅ | ✅ | ❌ |
 
 ### Upload-specific department rule
@@ -663,18 +662,18 @@ role = ADMIN
 
 ### Access
 
-Technically public in the current implementation.
+``` text
+ADMIN only
+```
 
 ### Request
 
 Same as employee signup.
 
-### Important Security Note
+### Creating the first admin
 
-In a production enterprise system this endpoint should normally be
-protected by an existing administrator, bootstrap secret,
-deployment-time provisioning process, or disabled after the first admin
-is created.
+Sign up through `/api/auth/signup`, then set that user's role to `ADMIN` in
+the database.
 
 ------------------------------------------------------------------------
 
@@ -690,12 +689,9 @@ role = KNOWLEDGE_OWNER
 
 ### Access
 
-Technically public in the current implementation.
-
-### Important Security Note
-
-This endpoint should normally be protected so that arbitrary clients
-cannot create knowledge-owner accounts.
+``` text
+ADMIN only
+```
 
 ------------------------------------------------------------------------
 
@@ -746,9 +742,8 @@ Gets a non-deleted user.
 ### Access
 
 ``` text
-ADMIN
-KNOWLEDGE_OWNER
-EMPLOYEE
+ADMIN: any user
+KNOWLEDGE_OWNER, EMPLOYEE: only themselves
 ```
 
 ### Example
@@ -981,7 +976,7 @@ Updates document metadata and optionally replaces the file.
 
 ``` text
 ADMIN
-KNOWLEDGE_OWNER
+KNOWLEDGE_OWNER (own department only)
 ```
 
 ### Updatable metadata
@@ -1001,13 +996,19 @@ A replacement file can be uploaded.
 The new file is uploaded to Supabase and its path replaces the existing
 `file_path`.
 
+### Search index
+
+After any change, the document's old chunks are removed from ChromaDB and it
+is queued for indexing again. This keeps the text and access rules in the
+index up to date. A document that is `PROCESSING` cannot be changed (409).
+
 ------------------------------------------------------------------------
 
 # 13.14 Delete Document
 
 ### `DELETE /api/document/{id}`
 
-Deletes the document database record.
+Deletes the document from the search index and the database.
 
 ### Access
 
@@ -1017,22 +1018,15 @@ ADMIN only
 
 ### Current behavior
 
-The service performs:
+1.  Remove the document's chunks from ChromaDB.
+2.  Delete the database record.
 
-``` python
-db.delete(document)
-db.commit()
-```
+If the chunks cannot be removed, the record is kept so that the deletion can
+be tried again.
 
 ### Important
 
-The current implementation does not explicitly delete:
-
--   Supabase Storage object
--   ChromaDB vectors/chunks
-
-Therefore production cleanup should be added so deleting a document also
-removes its associated physical/vector data.
+The original file in Supabase Storage is not deleted.
 
 ------------------------------------------------------------------------
 
@@ -1046,8 +1040,7 @@ Returns the current Chroma vector-store contents using
 ### Access
 
 ``` text
-ADMIN
-KNOWLEDGE_OWNER
+ADMIN only
 ```
 
 ### Purpose
@@ -1056,8 +1049,8 @@ Primarily a debugging/inspection endpoint.
 
 ### Security consideration
 
-This endpoint should normally be restricted further because vector data
-can expose indexed document content and metadata.
+This endpoint returns the text of every indexed document, so it is limited to
+admins.
 
 ------------------------------------------------------------------------
 
@@ -1071,7 +1064,7 @@ Queues document indexing.
 
 ``` text
 ADMIN
-KNOWLEDGE_OWNER
+KNOWLEDGE_OWNER (own department only)
 ```
 
 ### Behavior
@@ -1218,14 +1211,8 @@ Only authorized documents are passed into the LLM context.
 
 ### Similarity filtering
 
-Authorized results are filtered using:
-
-``` text
-score <= 0.85
-```
-
-If no result satisfies the threshold, the first authorized result is
-used as a fallback.
+There is no similarity cutoff. Up to 20 results are retrieved, and every
+result the user may read is passed to the model.
 
 ### LLM grounding
 
@@ -2014,7 +2001,7 @@ A typical enterprise workflow is:
 | 12 | GET | `/api/document/{id}` | Get document | Admin, Knowledge Owner |
 | 13 | PATCH | `/api/document/{id}` | Update document | Admin, Knowledge Owner |
 | 14 | DELETE | `/api/document/{id}` | Delete document | Admin |
-| 15 | GET | `/api/document/vector-db` | Inspect vector DB | Admin, Knowledge Owner |
+| 15 | GET | `/api/document/vector-db` | Inspect vector DB | Admin |
 | 16 | POST | `/api/document/indexing/{id}` | Queue indexing | Admin, Knowledge Owner |
 | 17 | GET | `/api/document/ingestion-status/{id}` | Check indexing status | Admin, Knowledge Owner |
 | 18 | POST | `/api/query/` | AI/RAG query | All authenticated roles |

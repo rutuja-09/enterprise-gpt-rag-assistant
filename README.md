@@ -1,6 +1,6 @@
 # 🚀 Infosys AI Knowledge Assistant – Enterprise GPT
 
-An enterprise-grade AI-powered knowledge management platform that enables organizations to securely search, retrieve, and interact with internal knowledge using **Generative AI, Retrieval-Augmented Generation (RAG), Google Gemini, and MCP-based integrations**.
+An enterprise-grade AI-powered knowledge management platform that enables organizations to securely search, retrieve, and interact with internal knowledge using **Generative AI, Retrieval-Augmented Generation (RAG) and Google Gemini**.
 
 The system converts enterprise documents such as:
 
@@ -14,6 +14,16 @@ The system converts enterprise documents such as:
 into an intelligent searchable knowledge base.
 
 Employees can ask questions in natural language and receive **context-aware, citation-backed AI responses** while maintaining enterprise security through **authentication and role-based access control (RBAC).**
+
+---
+
+# 👩‍💻 About This Copy
+
+This is my copy of a team project. The original repository is [nitin28061999/infosys-enterprise-gpt](https://github.com/nitin28061999/infosys-enterprise-gpt).
+
+My work on the team project includes queueing each uploaded document for indexing, marking failed uploads and changing which documents reach the model.
+
+This copy also adds access control and search index fixes, covered by `backend/tests`.
 
 ---
 
@@ -58,13 +68,14 @@ Users can upload and manage:
 - DOCX documents
 - TXT files
 
+Only PDF files can be indexed and searched at the moment. DOCX and TXT files are stored, but indexing them fails.
+
 Features:
 
 - Automatic document processing
 - Metadata extraction
 - Document categorization
 - Knowledge indexing
-- Version management
 
 ---
 
@@ -162,7 +173,6 @@ Provides insights into:
 
 - Google Gemini
 - LangChain
-- LangGraph
 - Retrieval-Augmented Generation (RAG)
 
 ---
@@ -181,9 +191,14 @@ Provides insights into:
 
 ## Document Processing
 
-- PyPDF
-- python-docx
-- Unstructured
+- PyMuPDF
+
+---
+
+## Background Jobs
+
+- Redis
+- ARQ
 
 ---
 
@@ -198,39 +213,25 @@ Provides insights into:
 # 📂 Project Structure
 
 ```
-infosys-enterprise-gpt/
-
+enterprise-gpt-rag-assistant/
 │
-├── frontend/
-│   ├── app/
-│   ├── component/
-│   ├── hooks/
-│   ├── lib/
-│   └── styles/
+├── frontend/              Next.js website
+│   ├── app/               Pages
+│   ├── component/         Interface components
+│   └── lib/               API client and login state
 │
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── auth/
-│   │   ├── models/
-│   │   ├── services/
-│   │   └── main.py
+├── backend/               FastAPI service
+│   ├── main.py            Starts the API
+│   ├── config/            Settings, database, job queue
+│   ├── src/               Auth, users, documents, search, feedback, analytics
+│   ├── services/          Upload and indexing jobs
+│   ├── genAI/             RAG pipeline, prompts and sample documents
+│   ├── utils/             Roles, permissions, tokens
+│   ├── tests/             Backend tests
+│   └── Readme.md          Full API guide
 │
-├── ingestion_pipeline/
-│
-├── ai_workflows/
-│
-├── data/
-│
-├── docs/
-│
-├── tests/
-│
-├── deployment/
-│
-├── .gitignore
-├── docker-compose.yml
-└── README.md
+└── ai_workflows/, ingestion_pipeline/, data/, vector_db/, app.py
+                           Earlier Streamlit prototype
 ```
 
 ---
@@ -240,9 +241,9 @@ infosys-enterprise-gpt/
 ## Clone Repository
 
 ```bash
-git clone https://github.com/nitin28061999/infosys-enterprise-gpt.git
+git clone https://github.com/rutuja-09/enterprise-gpt-rag-assistant.git
 
-cd infosys-enterprise-gpt
+cd enterprise-gpt-rag-assistant
 ```
 
 ---
@@ -321,33 +322,53 @@ Install packages:
 pip install -r requirements.txt
 ```
 
-Create:
-
-```
-backend/.env
-```
-
-Example:
+Copy `backend/.env.example` to `backend/.env` and fill in your own values:
 
 ```env
-GEMINI_API_KEY=your_api_key
+DATABASE_URL=your_postgresql_url
 
-DATABASE_URL=your_database_url
+SECRET_KEY=a_long_random_value
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
 
 SUPABASE_URL=your_supabase_url
+SUPABASE_KEY=your_supabase_key
+SUPABASE_BUCKET=documents
 
-SUPABASE_ANON_KEY=your_key
+REDIS_HOST=redis
+REDIS_LOCAL_HOST=localhost
+REDIS_PORT=6379
 
-JWT_SECRET_KEY=your_secret
-
-CHROMA_DB_PATH=./vector_store
+GEMINI_API_KEY=your_gemini_key
 ```
 
-Run backend:
+Create the database tables (first run only):
 
 ```bash
-uvicorn app.main:app --reload
+python -c "import model.main_model; from config.db_config import createTable; createTable()"
 ```
+
+Run the API:
+
+```bash
+uvicorn main:app --reload
+```
+
+Start Redis, then run the indexing worker in a second terminal. Uploaded documents stay queued until it runs:
+
+```bash
+arq config.arq_config.WorkerSettings
+```
+
+### Create the first admin
+
+Public sign-up always creates an employee. Sign up once, then change that account's role in the database:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
+```
+
+An admin can then create other admins and knowledge owners through the API.
 
 Backend:
 
@@ -409,25 +430,14 @@ Future supported connectors:
 
 # 🧪 Testing
 
-## Frontend Testing
+From the `backend` folder, with its packages installed:
 
 ```bash
-npm test
+pip install pytest httpx
+python -m pytest tests
 ```
 
-## Backend Testing
-
-```bash
-pytest
-```
-
-Testing includes:
-
-- API testing
-- Authentication testing
-- Document ingestion testing
-- Retrieval testing
-- AI response validation
+The tests cover account roles, document permissions, search index updates and how unanswered questions are recorded. They use a temporary database and need no API keys. There are no frontend tests yet, and the quality of the AI answers is not tested.
 
 ---
 

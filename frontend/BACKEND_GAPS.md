@@ -17,7 +17,7 @@ doesn't exist.
 
 ## Also worth knowing
 
-- `POST /api/auth/signup/admin` and `POST /api/auth/signup/knowledgeOwner` have **no auth guard** on the backend — anyone can call them directly to create a privileged account right now. Not exposed in the frontend UI, but worth fixing server-side (add `admin_only`, same pattern as `utils/rbac_util.py` elsewhere).
+- `POST /api/auth/signup/admin` and `POST /api/auth/signup/knowledgeOwner` are admin-only and are not exposed in the frontend UI.
 - `POST /api/auth/signin` expects `OAuth2PasswordRequestForm` — form-urlencoded body with `username` (email) + `password`, not JSON. Handled correctly in `lib/api.ts`.
 - Most endpoints wrap responses as `{ success, message, data }`; `POST /api/query/` and `GET /api/analytics/` return the raw object directly. `lib/api.ts` has `requestEnvelope` vs `requestPlain` to handle both correctly.
 

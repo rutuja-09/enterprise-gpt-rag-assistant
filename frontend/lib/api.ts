@@ -163,9 +163,7 @@ export const authApi = {
   },
 
   // Public signup always creates an EMPLOYEE account. /api/auth/signup/admin
-  // and /api/auth/signup/knowledgeOwner exist on the backend but are not
-  // exposed here deliberately -- see BACKEND_GAPS.md (those routes currently
-  // have no auth guard at all, a backend-side issue to fix first).
+  // and /api/auth/signup/knowledgeOwner are admin-only and not exposed here.
   signup: (payload: SignupPayload) =>
     requestEnvelope<UserResponse>("/api/auth/signup", {
       method: "POST",
