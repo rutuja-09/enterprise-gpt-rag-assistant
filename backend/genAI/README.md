@@ -1,129 +1,32 @@
-# ?? Infosys AI Knowledge Assistant (Enterprise RAG System)
+# AI Pipeline
 
-An end-to-end Enterprise Retrieval-Augmented Generation (RAG) platform powered by **LangChain**, **Google Gemini 2.5 Flash**, **ChromaDB**, and **Streamlit**. 
+This folder reads uploaded documents and answers questions about them. The [backend](../Readme.md) uses it, so you do not start it separately.
 
-This platform enables secure, role-restricted internal knowledge discovery with strict citation grounding, structured JSON schemas, and Zero-Extrapolation guardrails.
+## Adding a document
 
----
+1. The background worker passes an uploaded PDF to `ingestion_pipeline/embedding_jobs/vector_indexer.py`.
+2. The text is split into pieces of up to 1,000 characters, with an overlap of 200.
+3. Each piece is saved in ChromaDB (`vector_db/`) with its document, page, department, owner and access settings.
 
-## ?? Architecture & System Workflow
+Only PDF files can be read.
 
-`	ext
-[ User Query ]
-       �
-       ?
-[ Sidebar Identity (Designation) ]
-       �
-       ?
-[ Query RBAC Classifier ] --(Filters allowed departments)--? [ ChromaDB Vector Search ]
-                                                                      �
-                                                               (Top K Chunks)
-                                                                      �
-                                                                      ?
-                                                       [ Grounded Prompt Builder ]
-                                                                      �
-                                                                      ?
-                                                        [ Gemini 2.5 Flash (T=0.0) ]
-                                                                      �
-                                                           (Structured Response)
-                                                                      �
-                                                                      ?
-                                                       [ Streamlit Workspace & UI ]
+## Answering a question
 
+1. `ai_workflows/grounded_synthesis/synthesis_engine.py` finds the 20 closest pieces of text.
+2. Pieces the user is not allowed to see are removed. The check uses the role, department and access settings.
+3. Gemini receives the question and the remaining text. It is told to use only that text, name its sources, and say when the answer is not there.
+4. The backend returns the answer with its sources, a confidence score and a suggested next step.
 
-# 🤖 Infosys AI Knowledge Assistant (Enterprise RAG System)
+These instructions guide the model but cannot guarantee a correct answer. The confidence score also comes from the model, so check the sources.
 
-An end-to-end Enterprise Retrieval-Augmented Generation (RAG) platform powered by **LangChain**, **Google Gemini 2.5 Flash**, **ChromaDB**, and **Streamlit**. 
+## Settings
 
-This platform enables secure, role-restricted internal knowledge discovery with strict citation grounding, structured JSON schemas, and Zero-Extrapolation guardrails.
+| Setting | Value |
+|---|---|
+| Answer model | `gemini-3.5-flash-lite` |
+| Embedding model, which turns text into numbers for search | `gemini-embedding-2-preview` |
+| API key | `GEMINI_API_KEY` in the backend's environment file |
 
----
+## Leftovers from the prototype
 
-## 🔒 Role-Based Access Control (RBAC) Matrix
-
-The system enforces fine-grained access control based on user employee designations before retrieving document chunks from ChromaDB:
-
-| Employee Designation | Permitted Department Clearance Domains |
-| :--- | :--- |
-| **Software Engineer** | `Engineering`, `Delivery Operations`, `PMO` |
-| **Senior Software Engineer** | `Engineering`, `Delivery Operations`, `PMO` |
-| **DevOps Lead** | `Engineering`, `Delivery Operations` |
-| **Solutions Architect** | `Engineering`, `Delivery Operations`, `PMO` |
-| **Sales Executive** | `Sales`, `Human Resources` |
-| **Business Development Manager** | `Sales`, `PMO` |
-| **HR Associate / Lead** | `Human Resources` |
-| **Senior Manager** | **FULL ACCESS** (`Engineering`, `Delivery Operations`, `PMO`, `Human Resources`, `Sales`) |
-
----
-
-## 📂 Project Structure
-
-```text
-langchain and rag final/
-│
-├── app.py                             # Main Streamlit Web Application entry point
-├── README.md                          # Project documentation
-├── requirments.txt                    # System dependencies
-├── .env                               # Environment configurations (Google API Key)
-│
-├── ai_workflows/                      # Core AI workflows and logic modules
-│   ├── __init__.py
-│   ├── citation_builder/
-│   │   ├── __init__.py
-│   │   └── citation_formatter.py     # Pydantic schemas & context builder
-│   ├── grounded_synthesis/
-│   │   ├── __init__.py
-│   │   └── synthesis_engine.py        # Gemini grounding engine & similarity search
-│   ├── query_classification/
-│   │   ├── __init__.py
-│   │   └── rbac_classifier.py         # Department clearance RBAC matrix
-│   └── rag_retrieval/
-│       ├── __init__.py
-│       └── hybrid_search.py           # CLI hybrid search retriever testing script
-│
-├── ingestion_pipeline/                # Ingestion and indexing pipeline
-│   └── embedding_jobs/
-│       ├── __init__.py
-│       └── vector_indexer.py          # PDF document parser & ChromaDB vector indexer
-│
-├── data/                              # Source PDF documents organized by category
-│   ├── engineering_guides/
-│   ├── hr_policies/
-│   ├── project_manuals/
-│   ├── sales_assets/
-│   └── sops/
-│
-└── vector_db/                         # Persistent ChromaDB vector store
-
-
-Prerequisites & Setup
-1. Environment Configuration
-Ensure your Google Gemini API key is set in a .env file in the root folder:
-
-Code snippet
-GOOGLE_API_KEY=your_google_gemini_api_key_here
-
-Execution Pipeline
-Step 1: Ingest & Index PDF Documentation
-Parse documents inside data/ and store vector embeddings in ChromaDB:
-
-PowerShell
-$env:PYTHONPATH="."
-python ingestion_pipeline/embedding_jobs/vector_indexer.py
-
-Test Retrieval Logic (CLI)
-Verify vector similarity search and department metadata filters:
-
-PowerShell
-$env:PYTHONPATH="."
-python ai_workflows/rag_retrieval/hybrid_search.py
-
-
-Launch Streamlit Web UI
-Start the user-facing web application:
-
-PowerShell
-$env:PYTHONPATH="."
-python -m streamlit run app.py
-
-
+`app.py`, `ai_workflows/rag_retrieval/` and the job title list in `ai_workflows/query_classification/` come from the [earlier prototype](../../ai_workflows/README.md). `app.py` does not work with the current pipeline. The job title list no longer affects answers, but the pipeline still imports the file, so do not delete it. The PDFs in `data/` are samples and are not indexed automatically.

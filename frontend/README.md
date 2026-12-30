@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Enterprise GPT Website
 
-## Getting Started
+The website for Enterprise GPT. Users sign in, ask questions about company documents and see the sources for each answer.
 
-First, run the development server:
+**Built with:** Next.js, React, TypeScript and Tailwind CSS
+
+## Run it
+
+Start the [backend](../backend/Readme.md) first. Then, in this folder:
+
+```bash
+npm install
+```
+
+Copy `.env.local.example` to `.env.local`. It holds the backend address:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+Start the website and open [http://localhost:3000](http://localhost:3000):
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Pages
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Address | Purpose |
+|---|---|
+| `/login`, `/auth/Signup` | Sign in or create an account |
+| `/chat` | Ask questions and see sources |
+| `/upload` | Upload documents |
+| `/dashboard` | Overview |
+| `/analytics` | Usage figures |
+| `/admin` | User management, for admins only |
+| `/settings` | Profile and settings |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Folders
 
-## Learn More
+- `app/`: pages
+- `component/`: parts of the interface
+- `lib/`: calls to the backend and login state
 
-To learn more about Next.js, take a look at the following resources:
+## Not available yet
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Password reset, saved chat history and most settings have no backend support yet. [BACKEND_GAPS.md](BACKEND_GAPS.md) has the full list. There are no automated tests for the website.
